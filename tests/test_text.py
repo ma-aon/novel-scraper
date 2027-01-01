@@ -80,15 +80,19 @@ def test_sanitize_filename_truncates_long_name():
     assert len(ns.sanitize_filename("A" * 200)) == 120
 
 
-def test_sanitize_filename_keeps_plain_windows_reserved_name():
-    """现状：CON 这类 Windows 保留名原样返回（已知缺口，见 T1 交工报告）。"""
-    assert ns.sanitize_filename("CON") == "CON"
+def test_sanitize_filename_keeps_normal_book_name():
+    """中文书名、全角标点都是合法文件名，不该被改动。"""
+    assert ns.sanitize_filename("没钱修什么仙？") == "没钱修什么仙？"
 
 
-@pytest.mark.xfail(strict=True, reason="保留名未处理：sanitize_filename 原样返回 CON/PRN/NUL")
-@pytest.mark.parametrize("raw", ["CON", "PRN", "NUL"])
+@pytest.mark.parametrize("raw", ["CON", "PRN", "AUX", "NUL", "com1", "LPT9", "con"])
 def test_sanitize_filename_guards_windows_reserved_names(raw):
     assert ns.sanitize_filename(raw) != raw
+
+
+@pytest.mark.parametrize("raw,expected", [("NUL.txt", "NUL_.txt"), ("con.md", "con_.md")])
+def test_sanitize_filename_guards_reserved_name_with_extension(raw, expected):
+    assert ns.sanitize_filename(raw) == expected
 
 
 @pytest.mark.parametrize("spec,parts", [

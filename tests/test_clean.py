@@ -106,12 +106,12 @@ def test_decode_body_passes_through_without_encoding():
     assert ns._decode_body(b"hi", "") == b"hi"
 
 
-@pytest.mark.xfail(strict=True, reason="损坏的 gzip 不会回退原样，而是抛 zlib.error")
-def test_decode_body_falls_back_on_corrupt_payload():
-    assert ns._decode_body(b"not gzip", "gzip") == b"not gzip"
+@pytest.mark.parametrize("encoding", ["gzip", "deflate", "br"])
+def test_decode_body_falls_back_on_corrupt_payload(encoding):
+    """声明了压缩但数据坏了：不炸，原样返回，由上层按空内容处理。"""
+    assert ns._decode_body(b"not gzip", encoding) == b"not gzip"
 
 
-def test_decode_body_raises_on_corrupt_payload():
-    """现状：损坏数据抛 zlib.error（已知缺口，见 T1 交工报告）。"""
-    with pytest.raises(zlib.error):
-        ns._decode_body(b"not gzip", "gzip")
+def test_decode_body_handles_truncated_gzip():
+    broken = gzip.compress(b"hello world" * 20)[:20]
+    assert ns._decode_body(broken, "gzip") == broken

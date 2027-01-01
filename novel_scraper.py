@@ -199,11 +199,20 @@ def print_table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
 
 _ILLEGAL_FILENAME = re.compile(r'[\\/:*?"<>|\r\n\t]')
 
+# Windows 设备保留名：即使带扩展名（NUL.txt）也不能当文件名
+_WIN_RESERVED = {"CON", "PRN", "AUX", "NUL"}
+_WIN_RESERVED |= {"COM%d" % i for i in range(1, 10)}
+_WIN_RESERVED |= {"LPT%d" % i for i in range(1, 10)}
+
 
 def sanitize_filename(name: str, fallback: str = "book") -> str:
     name = _ILLEGAL_FILENAME.sub("_", (name or "").strip())
     name = re.sub(r"\s+", " ", name).strip(" ._")
-    return name[:120] or fallback
+    name = name[:120] or fallback
+    stem, dot, ext = name.partition(".")
+    if stem.upper() in _WIN_RESERVED:
+        name = stem + "_" + dot + ext
+    return name
 
 
 def html_to_text(raw: str) -> str:
@@ -840,18 +849,27 @@ class HttpClient:
 
 
 def _decode_body(body: bytes, encoding: str) -> bytes:
+    """按 Content-Encoding 解压；数据损坏时原样返回，交由上层判空/报错。"""
     if not encoding:
         return body
-    if "gzip" in encoding:
+    enc = encoding.lower()
+    if "gzip" in enc:
         try:
             return gzip.decompress(body)
-        except OSError:
+        except (OSError, EOFError, zlib.error):
+            pass
+        try:
             return zlib.decompress(body, zlib.MAX_WBITS | 16)
-    if "deflate" in encoding:
+        except zlib.error:
+            return body
+    if "deflate" in enc:
         try:
             return zlib.decompress(body)
         except zlib.error:
-            return zlib.decompress(body, -zlib.MAX_WBITS)
+            try:
+                return zlib.decompress(body, -zlib.MAX_WBITS)
+            except zlib.error:
+                return body
     return body
 
 
