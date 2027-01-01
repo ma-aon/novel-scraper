@@ -1,0 +1,32 @@
+# 抓取产物（绝不入库）
+/out/
+/verify/
+/probe*/
+/book/*.txt
+*.txt
+*.epub
+*.mobi
+*.azw3
+!requirements.txt
+
+# 缓存与快照
+*.page.json
+*.pack.json
+*.catalog.json
+report.json
+probe-report.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.env
+
+# 编辑器/系统
+.DS_Store
+.idea/
+.vscode/
+
+# 框架临时目录
+.tmp-tool-results/
+.selftest/

@@ -1,0 +1,60 @@
+name: sync-rules
+
+on:
+  schedule:
+    - cron: "0 2 * * 1"        # 每周一 UTC 02:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 拉上游规则并转换（不写回，先看有没有变化）
+        run: |
+          python3 import_rules.py --download --dry-run | tee /tmp/dry.txt
+          if grep -q "新增 0" /tmp/dry.txt; then
+            echo "上游无新增，结束"; echo "changed=0" >> "$GITHUB_ENV"
+          else
+            echo "changed=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: 真正导入
+        if: env.changed == '1'
+        run: python3 import_rules.py
+
+      - name: 体检新源
+        if: env.changed == '1'
+        run: |
+          NEW=$(git diff --unified=0 sites.json | grep -oE '^\+ *"[a-z0-9]+": \{' | tr -d '+" {:' | tr '\n' ',' || true)
+          echo "新增站点：$NEW"
+          if [ -n "$NEW" ]; then
+            python3 scripts/probe_sources.py --only "${NEW%,}" --max-books 1 \
+              --timeout 12 --retries 1 --json report.json --write || true
+          fi
+
+      - name: 开分支 + 提 PR（不直接动 main）
+        if: env.changed == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BR="rules/auto-$(date -u +%Y%m%d)"
+          git config user.name "rules-bot"
+          git config user.email "rules-bot@users.noreply.github.com"
+          git switch -c "$BR"
+          git add sites.json books.json
+          git commit -m "chore(rules): 同步 so-novel 书源 ($(date -u +%F))"
+          git push -u origin "$BR"
+          gh pr create --base main --head "$BR" --title "chore(rules): 同步上游书源" \
+            --body "自动同步 so-novel 规则。体检结果见 CI 评论。\n仅改动 sites.json/books.json，需 probe 与 no-content 两个 job 通过后才可合并。"
