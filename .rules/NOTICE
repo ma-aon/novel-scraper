@@ -1,0 +1,7 @@
+本目录 *.json 为上游项目 so-novel 的规则导出件，仅作 import_rules.py 的输入。
+
+上游：https://github.com/freeok/so-novel
+抓取时间：2027-01-01（可用 `python import_rules.py --download --dry-run` 的输出核对）
+许可：见上游仓库 LICENSE；本目录内容不适用本仓库根目录的 MIT 许可。
+
+说明：本仓库只保留规则（选择器 / 接口定义），不包含任何小说正文。

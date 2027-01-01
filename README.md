@@ -4,6 +4,30 @@
 
 v2.1 在 v2 之上加了三件事：**CSS 选择器**（直接吃 so-novel 那样的规则）、**按书名搜索**（`search`，自动挑最全的源）、**规则导入器**（`import_rules.py`）。
 
+## 三步拿到一本书
+
+只要 Python 3.8+，零第三方依赖（Windows 上把下面命令里的 `python3` 换成 `python`）。
+
+```bash
+git clone https://github.com/ma-aon/novel-scraper.git && cd novel-scraper
+
+# 1) 搜：给书名，看哪些站在收录、各有多少章，末尾直接给出「最全书源」和下一步命令
+python novel_scraper.py search "没钱修什么仙" --probe
+
+# 2) 抓：把上一步给出的命令原样粘贴，一条命令跑完 抓取 → 补缺 → 合并
+python novel_scraper.py run <站点标识> --book-url <书籍页地址> -o "D:/小说/书名"
+```
+
+产物在 `-o` 目录里：`书名（作者）.txt`（utf-8-sig，记事本/手机阅读器直接打开）；加 `--formats txt,md` 连 Markdown 一起出。中断按 Ctrl+C，重跑同一条命令会接着上次的缓存继续。
+
+## 搜不到这本书怎么办
+
+1. **关键词瘦身**：去掉「？」「（完结）」「最新章节」这类尾巴，只留 2–6 字正文关键词，再搜一次。
+2. **只看活着的站**：`python novel_scraper.py list` 的「启用」「可搜索」「体检」三列；也可以 `search "书名" --sites bqginfo,yeuduskcom` 指定站点。
+3. **跳过搜索直接抓**：在浏览器里搜到该书在某个站点的书籍页，复制地址，直接 `run <站点标识> --book-url <地址>`——不需要 `search` 先成功。
+4. **确认不是自己的问题**：`python novel_scraper.py doctor --net`（网络/站点是否还活着）；`doctor` 只读本地，不联网。
+5. **换书源**：`list` 里没有合适的站，就按 `CONTRIBUTING.md` 加一个源，或等 `sync-rules` 每周从上游同步规则。
+
 ## 文件组成
 
 | 文件 | 作用 |
@@ -11,7 +35,7 @@ v2.1 在 v2 之上加了三件事：**CSS 选择器**（直接吃 so-novel 那�
 | `novel_scraper.py` | 主脚本，纯标准库，无第三方依赖（Python 3.8+），2300 行左右 |
 | `sites.json` | 站点配置：4 个手写站 + 23 个从 so-novel 导入的书源 |
 | `import_rules.py` | 把 so-novel 规则（`bundle/rules/*.json`）转成本工具的站点配置 |
-| `.rules/` | so-novel 规则原件（4 个 json，共 28 条书源），导入器的输入 |
+| `.rules/` | so-novel 规则原件（4 个 json，共 28 条书源），导入器的输入；规则来源与许可见 `.rules/NOTICE` |
 | `README.md` | 本说明 |
 
 ## 两种用法
@@ -39,7 +63,8 @@ python novel_scraper.py run yeuduskcom --book-url http://www.yeudusk.com/book/87
 
 | 命令 | 说明 | 常用参数 |
 |---|---|---|
-| `list` | 列出站点、目录模式、优先级、TXT源、可搜索、是否启用 | — |
+| `list` | 列出站点、目录模式、优先级、TXT源、可搜索、是否启用、体检分数 | — |
+| `doctor` | 自检：Python 版本、配置规则完整度、输出目录可写；`--net` 顺带测网络 | `--net` |
 | `search <书名>` | 在各站搜索，定位书籍页 | `--probe`（数章数）、`--sites a,b`、`--limit N` |
 | `scan <site>` | 只扫目录，输出章数/范围/缺口/重复 | `--book-url` |
 | `compare` | 扫全部**启用**站点并列成表格 | — |
@@ -65,7 +90,14 @@ python novel_scraper.py run yeuduskcom --book-url http://www.yeudusk.com/book/87
 
 ## 书源清单（2027-01-01 实测）
 
-原来 4 个手写站（本书 831/831 那次用的）：得奇、速读谷、笔趣阁 `bqquge`、催更。**照旧可用，配置未改动**。
+27 个书源分档（2027-01-01 实测）：
+
+- **可直接用**（`enabled:true`、配置齐全）：4 个 —— `deqixss` / `sudugu` / `bqquge` / `cuibook`
+- **可搜索、目录规则待修或站点已失效**：19 个
+- **不适用**（正文由 JS 渲染、需签名或本地演示站）：4 个
+- 分数与最近验证时间见 `list` 的「体检」列（`scripts/probe_sources.py --write` 写入）
+
+原来 4 个手写站（本书 831/831 那次用的）：得奇、速读谷、笔趣阁 `bqquge`、催更。**配置未改动**。
 
 从 so-novel 导入的 23 个书源里，实测**搜索 + 目录 + 正文都能跑通**的有 4 个：
 
@@ -159,6 +191,18 @@ python import_rules.py --rules 某个规则.json --out 新sites.json
 - **章节偏短**：多半是章内分页，配 `chapter.next_page_css`（本工具会校验「下一页是不是同一章」再拼）。
 - **大量 429 / 520 / 连接重置**：`--delay 1.5 --workers 2` 降速；52x 已按可重试处理，仍失败就换时段或换出口。
 - **正文里混进域名水印**：把该行丢进 `clean.drop_lines`；脚本已内置「短、无中文、含点号的纯拉丁行判为水印」，也能兜住 `𝔹 𝑸 𝐆.𝐈n f 𝐎` 这类变形。
+
+## 自检与测试
+
+```bash
+python novel_scraper.py doctor          # 只读本地：Python 版本、规则完整度、输出目录可写
+python novel_scraper.py doctor --net    # 额外探最多 3 个候选站，全不通则 exit=1
+
+pip install -r requirements-dev.txt     # 只在开发/改代码时需要
+pytest                                  # 122 个用例，全程离线，不访问任何站点
+```
+
+CI（`.github/workflows/test.yml`）在 3.8 / 3.10 / 3.12 三个版本上跑同一套单测 + `doctor` + `list`，**不联网**；另有 `no-content` 闸门保证仓库里不混进正文。
 
 ## 合规提示
 

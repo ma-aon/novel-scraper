@@ -4,7 +4,7 @@
 
 | 类型 | 改什么 | 谁能合 |
 |---|---|---|
-| `chore(rules)` 规则变更 | 只动 `sites.json` / `books.json` | `no-content` 闸门通过后**可自动合并** |
+| `chore(rules)` 规则变更 | 只动 `sites.json` / `books.json` | `no-content` 与 `test` 两个检查必过，再由维护者合入（当前无自动合并机器人） |
 | 其他（脚本/CI/文档） | 其它文件 | 必须人工审 |
 
 ## 加一个书源
