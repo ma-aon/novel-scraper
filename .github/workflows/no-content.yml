@@ -1,0 +1,33 @@
+name: no-content
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: no-content-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  no-content:
+    # 合规闸门：仓库里不允许出现正文文件（.txt/.epub），也不允许超大文件。
+    # 只做 git 层面的检查，不联网、不抓站，因此不会因为站点可用性变红。
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查是否混入正文
+        run: |
+          bad=$(git ls-files | grep -Ei '\.(txt|epub|mobi|azw3)$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::仓库里出现正文/电子书文件：$bad"; exit 1
+          fi
+          big=$(git ls-files -z | xargs -0 -I{} sh -c 'test -f "{}" && [ $(wc -c < "{}") -gt 300000 ] && echo "{}"' || true)
+          if [ -n "$big" ]; then
+            echo "::error::存在 >300KB 的文件：$big"; exit 1
+          fi
+          echo "没有正文文件，合规。"

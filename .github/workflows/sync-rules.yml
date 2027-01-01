@@ -34,16 +34,6 @@ jobs:
         if: env.changed == '1'
         run: python3 import_rules.py
 
-      - name: 体检新源
-        if: env.changed == '1'
-        run: |
-          NEW=$(git diff --unified=0 sites.json | grep -oE '^\+ *"[a-z0-9]+": \{' | tr -d '+" {:' | tr '\n' ',' || true)
-          echo "新增站点：$NEW"
-          if [ -n "$NEW" ]; then
-            python3 scripts/probe_sources.py --only "${NEW%,}" --max-books 1 \
-              --timeout 12 --retries 1 --json report.json --write || true
-          fi
-
       - name: 开分支 + 提 PR（不直接动 main）
         if: env.changed == '1'
         env:
@@ -57,4 +47,4 @@ jobs:
           git commit -m "chore(rules): 同步 so-novel 书源 ($(date -u +%F))"
           git push -u origin "$BR"
           gh pr create --base main --head "$BR" --title "chore(rules): 同步上游书源" \
-            --body "自动同步 so-novel 规则。体检结果见 CI 评论。\n仅改动 sites.json/books.json，需 probe 与 no-content 两个 job 通过后才可合并。"
+            --body "自动同步 so-novel 规则。\n仅改动 sites.json/books.json，需 no-content 闸门通过；书源可用性请本地跑 scripts/probe_sources.py 确认。"

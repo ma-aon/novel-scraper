@@ -63,7 +63,7 @@ gh pr create --fill --body "$(cat report.json | head -c 3000)"
 
 1. 改动只有 `sites.json`、`books.json`（或 PR 描述里的规则文件）；
 2. `probe_sources.py --min-score 60` 退出码 0，且新增/修改的源 `verdict=pass`；
-3. CI 的 `probe` 与 `no-content` 两个 job 通过；
+3. CI 的 `no-content` 闸门通过（本仓库不在 CI 里跑书源体检，可用性一律本地跑 `probe_sources.py` 确认）；
 4. 仓库里没有新增 `.txt/.epub` 之类正文文件。
 
 满足则 `gh pr merge --squash --auto --delete-branch`；任何一条不满足 → **留在 PR 里等人**，并在 PR 描述末尾写「待人工确认：<原因>」。
