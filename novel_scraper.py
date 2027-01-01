@@ -1677,6 +1677,30 @@ def emit_book(
 # 十三、命令实现
 # ══════════════════════════════════════════════════════════════════
 
+def _site_probe_url(site: Dict[str, Any]) -> str:
+    """取站点根地址用于连通性探测：优先 site 字段，否则从目录/搜索/TXT 源里扒主机名。"""
+    site = site or {}
+    for key in ("site", "base", "home", "homepage"):
+        val = site.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    cands: List[str] = []
+    cat = site.get("catalog") or {}
+    if isinstance(cat.get("url"), str):
+        cands.append(cat["url"])
+    sch = site.get("search")
+    if isinstance(sch, dict) and isinstance(sch.get("url"), str):
+        cands.append(sch["url"])
+    for pk in site.get("packs") or []:
+        if isinstance(pk, dict) and isinstance(pk.get("url_template"), str):
+            cands.append(pk["url_template"])
+    for raw in cands:
+        m = re.match(r"(https?://[^/'\"\s]+)", raw.strip())
+        if m:
+            return m.group(1) + "/"
+    return ""
+
+
 def cmd_doctor(ctx: Context, net: bool = False) -> int:
     """自检：给接手的 AI / 人一个「现在能不能干活」的确定答案。"""
     ok = True
@@ -1715,18 +1739,34 @@ def cmd_doctor(ctx: Context, net: bool = False) -> int:
         print(f"输出目录不可写: {ctx.out_dir} ✗ {e}")
 
     if net:
-        cand = (enabled or searchable or list(sites))
-        key = cand[0] if cand else ""
-        url = (ctx.site(key).get("site") or "").strip() if key else ""
-        if url:
+        cand = [k for k in (enabled or searchable or list(sites))][:3]
+        ok_any = False
+        for key in cand:
+            url = _site_probe_url(ctx.site(key))
+            if not url:
+                continue
             t0 = time.time()
             try:
                 ctx.http.get(url, site=ctx.site(key))
                 print(f"网络连通      : {key} ✓ {time.time() - t0:.1f}s")
+                ok_any = True
+                break
             except ScrapeError as e:
                 print(f"网络连通      : {key} ✗ {e}")
+        if not ok_any:
+            ok = False
+            print("网络连通      : 全部候选站不可达（检查网络/代理/站点是否改版）")
     print("结论          : " + ("可以干活" if ok else "有配置问题，先修上面标 ✗ 的项"))
     return 0 if ok else 1
+
+
+def _verified_label(site: Dict[str, Any]) -> str:
+    """sites[].verified 由体检脚本写入；没有就显示 -，避免表格忽宽忽窄。"""
+    v = (site or {}).get("verified") or {}
+    if not v:
+        return "-"
+    at = str(v.get("at") or "")[:10]
+    return f"{v.get('score', '?')}/{v.get('verdict', '?')} {at}".strip()
 
 
 def cmd_list(ctx: Context) -> int:
@@ -1742,8 +1782,9 @@ def cmd_list(ctx: Context) -> int:
             f"{len(packs)} 个" if packs else "-",
             "是" if site.get("search") else "-",
             "是" if site.get("enabled", True) else "否",
+            _verified_label(site),
         ])
-    print_table(["标识", "名称", "目录模式", "优先级", "TXT源", "可搜索", "启用"], rows)
+    print_table(["标识", "名称", "目录模式", "优先级", "TXT源", "可搜索", "启用", "体检"], rows)
     ctx.log.info(f"\n配置文件：{ctx.cfg.get('_path', '(内置)')}")
     ctx.log.info(f"输出目录：{ctx.out_dir}")
     return 0
