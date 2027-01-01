@@ -1849,7 +1849,8 @@ def cmd_search(
         ctx.log.info(
             f"\n最全书源：{best['key']}  章数 {best['count']}（{best['range']}）\n"
             f"  {best['url']}\n"
-            f"接着抓：python3 novel_scraper.py scan {best['key']} --book-url {best['url']}"
+            f"直接抓这本（一条命令跑完抓取+补缺+合并）：\n"
+            f"  python3 novel_scraper.py run {best['key']} --book-url {best['url']}"
         )
     return 0
 
