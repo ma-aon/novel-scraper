@@ -15,7 +15,8 @@ concurrency:
 jobs:
   unit:
     # 只跑离线单测 + 本地自检；不访问任何站点，避免因站点抽风变红
-    runs-on: ubuntu-latest
+    # ubuntu-22.04 而非 latest：GitHub 的 24.04 镜像不再提供预编译 Python 3.8
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:

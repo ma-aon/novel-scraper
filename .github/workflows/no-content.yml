@@ -22,7 +22,8 @@ jobs:
 
       - name: 检查是否混入正文
         run: |
-          bad=$(git ls-files | grep -Ei '\.(txt|epub|mobi|azw3)$' || true)
+          # 依赖清单 requirements*.txt 与 docs 里的说明不是正文，先排除再判
+          bad=$(git ls-files | grep -Ev '(^|/)requirements[^/]*\.txt$' | grep -Ei '\.(txt|epub|mobi|azw3)$' || true)
           if [ -n "$bad" ]; then
             echo "::error::仓库里出现正文/电子书文件：$bad"; exit 1
           fi
