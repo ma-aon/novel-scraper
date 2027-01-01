@@ -8,6 +8,7 @@
 *.mobi
 *.azw3
 !requirements.txt
+!requirements-dev.txt
 
 # 缓存与快照
 *.page.json
