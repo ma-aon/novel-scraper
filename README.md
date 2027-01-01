@@ -20,6 +20,8 @@ python novel_scraper.py run <站点标识> --book-url <书籍页地址> -o "D:/�
 
 产物在 `-o` 目录里：`书名（作者）.txt`（utf-8-sig，记事本/手机阅读器直接打开）；加 `--formats txt,md` 连 Markdown 一起出。中断按 Ctrl+C，重跑同一条命令会接着上次的缓存继续。
 
+> `search` 不带 `--sites` 时会依次问 23 个站，死站要重试，全程可能几分钟；只想快就用 `--sites bqginfo,yeuduskcom,d8zwcom` 指名几个已验证能用的站。
+
 ## 搜不到这本书怎么办
 
 1. **关键词瘦身**：去掉「？」「（完结）」「最新章节」这类尾巴，只留 2–6 字正文关键词，再搜一次。
